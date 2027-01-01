@@ -21,7 +21,8 @@ export async function GET(_request: Request, { params }: Params) {
     supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', shop.owner_id),
   ])
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const signedIn = (_request.headers.get('cookie') ?? '').includes('auth-token')
+  const user = signedIn ? (await supabase.auth.getUser()).data.user : null
   let following = false
   if (user && user.id !== shop.owner_id) {
     const { data: row } = await supabase.from('follows').select('follower_id').eq('follower_id', user.id).eq('following_id', shop.owner_id).maybeSingle()

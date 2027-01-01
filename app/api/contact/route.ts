@@ -1,12 +1,13 @@
 import { contactSchemaError, contactText, DEFAULT_CONTACT_PAGE } from '@/lib/contact'
-import { dbError, jsonError, jsonOk, parseJson } from '@/lib/api/http'
+import { dbError, jsonError, jsonOk, jsonPublic, parseJson } from '@/lib/api/http'
 import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import type { ContactChannel, ContactPageSettings, ContactTopic } from '@/lib/types'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export async function GET() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const [{ data: settings, error: settingsError }, { data: channels, error: channelsError }, { data: topics, error: topicsError }] = await Promise.all([
     supabase.from('contact_page_settings').select('*').eq('id', 1).maybeSingle(),
     supabase.from('contact_channels').select('*').eq('published', true).order('sort_order', { ascending: true }),
@@ -14,17 +15,17 @@ export async function GET() {
   ])
 
   if (contactSchemaError(settingsError) || contactSchemaError(channelsError) || contactSchemaError(topicsError)) {
-    return jsonOk({
+    return jsonPublic({
       settings: DEFAULT_CONTACT_PAGE,
       channels: [] as ContactChannel[],
       topics: [] as ContactTopic[],
-    })
+    }, 60)
   }
   if (settingsError) return dbError(settingsError, 'Unable to load contact page.')
   if (channelsError) return dbError(channelsError, 'Unable to load contact channels.')
   if (topicsError) return dbError(topicsError, 'Unable to load contact topics.')
 
-  return jsonOk({
+  return jsonPublic({
     settings: (settings as ContactPageSettings | null) ?? DEFAULT_CONTACT_PAGE,
     channels: (channels ?? []) as ContactChannel[],
     topics: (topics ?? []) as ContactTopic[],

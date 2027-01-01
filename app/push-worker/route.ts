@@ -41,7 +41,7 @@ self.addEventListener('notificationclick', (event) => {
   return new Response(script, {
     headers: {
       'Content-Type': 'application/javascript; charset=utf-8',
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
       'Service-Worker-Allowed': '/',
     },
   })

@@ -1,15 +1,11 @@
-import { createClient } from '@/lib/supabase/server'
-import { dbError, jsonError, jsonOk, parseJson, requireUser } from '@/lib/api/http'
+import { createPublicClient } from '@/lib/supabase/public'
+import { dbError, jsonError, jsonOk, jsonPublic, parseJson, requireUser } from '@/lib/api/http'
 
 export async function GET() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  const { data: admin } = user ? await supabase.rpc('is_admin') : { data: false }
-  let builder = supabase.from('articles').select('*').order('created_at', { ascending: false })
-  if (!admin) builder = builder.eq('status', 'published')
-  const { data, error } = await builder
+  const supabase = createPublicClient()
+  const { data, error } = await supabase.from('articles').select('*').eq('status', 'published').order('created_at', { ascending: false })
   if (error) return dbError(error, 'Unable to load articles.')
-  return jsonOk({ data: data ?? [] })
+  return jsonPublic({ data: data ?? [] }, 60)
 }
 
 export async function POST(request: Request) {

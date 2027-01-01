@@ -9,6 +9,8 @@ import {
   listingShareUrl,
 } from '@/lib/listing-share'
 
+export const revalidate = 120
+
 type PageProps = {
   params: Promise<{ id: string }>
 }

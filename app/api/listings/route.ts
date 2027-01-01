@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
-import { dbError, jsonError, jsonOk, parseJson, rejectIfMissingContactPhone, rejectIfMissingStudentNumber, rejectIfRestricted, requireUser } from '@/lib/api/http'
+import { createPublicClient } from '@/lib/supabase/public'
+import { dbError, jsonError, jsonOk, jsonPublic, parseJson, rejectIfMissingContactPhone, rejectIfMissingStudentNumber, rejectIfRestricted, requireUser } from '@/lib/api/http'
 import { isCategory, isRentPeriod } from '@/lib/format'
 import { gigContactAccess, redactGigPhones } from '@/lib/gigs'
 import { CONTACT_PHONE_LISTING_REQUIRED, isPhoneRequiredError } from '@/lib/phone'
@@ -13,7 +14,6 @@ import type { Listing } from '@/lib/types'
 const LISTING_SELECT = '*, listing_media(*), profiles:owner_id(id, display_name, university, campus, avatar_url, verified, phone_primary, phone_secondary)'
 
 export async function GET(request: Request) {
-  const supabase = await createClient()
   const { searchParams } = new URL(request.url)
   const category = searchParams.get('category')
   const query = searchParams.get('q')?.trim()
@@ -22,7 +22,9 @@ export async function GET(request: Request) {
   const status = searchParams.get('status')
   const limit = Math.min(Number(searchParams.get('limit') ?? 48) || 48, 100)
   const offset = Math.max(Number(searchParams.get('offset') ?? 0) || 0, 0)
+  const publicCatalog = !mine && status !== 'all'
 
+  const supabase = publicCatalog ? createPublicClient() : await createClient()
   let builder = supabase.from('listings').select(LISTING_SELECT).range(offset, offset + limit - 1)
 
   if (mine) {
@@ -51,6 +53,12 @@ export async function GET(request: Request) {
   builder = builder.order('featured_until', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
   const { data, error } = await builder
   if (error) return dbError(error, 'Unable to load listings.')
+
+  if (publicCatalog) {
+    const listings = ((data ?? []) as Listing[]).map((item) => redactGigPhones(item, { viewerId: null, student: false }))
+    return jsonPublic({ data: listings }, 30)
+  }
+
   const { data: { user } } = await supabase.auth.getUser()
   const access = await gigContactAccess(supabase, user?.id)
   const listings = ((data ?? []) as Listing[]).map((item) => redactGigPhones(item, access))

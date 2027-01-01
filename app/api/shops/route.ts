@@ -97,8 +97,10 @@ async function browseShops(request: Request) {
   }
   if (error) return dbError(error, 'Unable to load shops.')
 
-  const { data: { user } } = await supabase.auth.getUser()
-  const enriched = await enrichShops(supabase, (data ?? []) as Shop[], user?.id)
+  const cookie = request.headers.get('cookie') ?? ''
+  const signedIn = cookie.includes('auth-token')
+  const userId = signedIn ? (await supabase.auth.getUser()).data.user?.id : null
+  const enriched = await enrichShops(supabase, (data ?? []) as Shop[], userId)
   return jsonOk({ data: enriched })
 }
 

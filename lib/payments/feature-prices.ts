@@ -1,7 +1,7 @@
 import { LISTING_CATEGORIES, type FeaturePrice, type FeaturePriceMap, type ListingCategory } from '@/lib/types'
-import type { createClient as createServerSupabase } from '@/lib/supabase/server'
-
-type Supabase = Awaited<ReturnType<typeof createServerSupabase>>
+type QueryClient = {
+  from: (table: string) => any
+}
 
 const envDefault = Number(process.env.FEATURED_LISTING_PRICE_UGX ?? 15000)
 
@@ -48,7 +48,7 @@ export function featurePriceFor(map: FeaturePriceMap, category: string) {
   return DEFAULT_FEATURE_PRICE_UGX
 }
 
-export async function loadFeaturePrices(supabase: Supabase): Promise<{
+export async function loadFeaturePrices(supabase: QueryClient): Promise<{
   map: FeaturePriceMap
   rows: FeaturePrice[]
   missing: boolean

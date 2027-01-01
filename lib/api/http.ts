@@ -13,6 +13,16 @@ export function jsonOk<T>(data: T, status = 200) {
   return NextResponse.json(data, { status })
 }
 
+/** Shared CDN cache for responses that are identical for every visitor. */
+export function jsonPublic<T>(data: T, sMaxAge = 30, status = 200) {
+  return NextResponse.json(data, {
+    status,
+    headers: {
+      'Cache-Control': `public, s-maxage=${sMaxAge}, stale-while-revalidate=${Math.max(sMaxAge * 2, 60)}`,
+    },
+  })
+}
+
 export function jsonError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status })
 }

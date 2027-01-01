@@ -36,6 +36,7 @@ type MarketContextValue = {
   unreadMessages: number
   unreadNotes: number
   refresh: () => Promise<void>
+  refreshInbox: () => Promise<void>
   toggleSaved: (id: string, listing?: Listing) => Promise<void>
   notify: (message: string) => void
   requestShop: () => void
@@ -82,18 +83,40 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   const [setupNeeded, setSetupNeeded] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const refreshGeneration = useRef(0)
+  const healthChecked = useRef(false)
 
   const notify = useCallback((message: string) => {
     setToast(message)
     window.setTimeout(() => setToast(''), 2200)
   }, [])
 
+  const refreshInbox = useCallback(async () => {
+    try {
+      const [inbox, notes] = await Promise.all([
+        api.conversations().catch(() => ({ data: [] as Conversation[] })),
+        api.notifications({ limit: 80 }).catch(() => ({
+          data: [] as Notification[],
+          unread: 0,
+          preferences: DEFAULT_NOTIFICATION_PREFERENCES,
+        })),
+      ])
+      setConversations(inbox.data)
+      setNotifications(notes.data)
+      setNotificationPreferences(notes.preferences ?? DEFAULT_NOTIFICATION_PREFERENCES)
+    } catch {
+      // Keep the current inbox if a background refresh fails.
+    }
+  }, [])
+
   const refresh = useCallback(async () => {
     const generation = ++refreshGeneration.current
     const sessionUser = await ensureBrowserSession()
-    const health = await fetch('/api/health').then((response) => response.json()).catch(() => ({ database: 'ready' }))
-    if (generation !== refreshGeneration.current) return
-    setSetupNeeded(health.database === 'uninitialized')
+    if (!healthChecked.current) {
+      healthChecked.current = true
+      const health = await fetch('/api/health').then((response) => response.json()).catch(() => ({ database: 'ready' }))
+      if (generation !== refreshGeneration.current) return
+      setSetupNeeded(health.database === 'uninitialized')
+    }
     const [listingResult, articleResult, shopResult] = await Promise.all([
       api.listings('limit=48').catch(() => ({ data: [] as Listing[] })),
       api.articles().catch(() => ({ data: [] as Article[] })),
@@ -178,14 +201,14 @@ export function MarketProvider({ children }: { children: ReactNode }) {
     let unsubscribe: (() => void) | undefined
     void subscribeToFirebaseForegroundMessages(({ title, body }) => {
       if (title || body) notify([title, body].filter(Boolean).join(' · '))
-      void refresh()
+      void refreshInbox()
     }).then((next) => {
       unsubscribe = next
     })
     return () => {
       unsubscribe?.()
     }
-  }, [notify, profile, refresh])
+  }, [notify, profile, refreshInbox])
 
   useEffect(() => {
     if (!profile) return
@@ -334,6 +357,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
     unreadMessages: conversations.reduce((sum, item) => sum + (item.unread_count ?? 0), 0),
     unreadNotes: notifications.filter((item) => !item.read_at).length,
     refresh,
+    refreshInbox,
     toggleSaved,
     notify,
     requestShop,
@@ -367,6 +391,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
     profile,
     query,
     refresh,
+    refreshInbox,
     requestPost,
     requestShop,
     saveNotificationPreferences,

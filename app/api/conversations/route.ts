@@ -43,7 +43,8 @@ export async function GET() {
       .from('messages')
       .select('id, body, created_at, sender_id, conversation_id, kind, application_id')
       .in('conversation_id', ids)
-      .order('created_at', { ascending: false }),
+      .order('created_at', { ascending: false })
+      .limit(Math.min(Math.max(ids.length * 25, 50), 400)),
   ])
 
   if (conversationError) return dbError(conversationError, 'Unable to load conversations.')

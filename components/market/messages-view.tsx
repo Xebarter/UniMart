@@ -116,7 +116,7 @@ export function MessagesView({
     profile,
     notifications,
     unreadNotes,
-    refresh,
+    refreshInbox,
     notify,
     markNotificationsRead,
     markNotificationRead,
@@ -175,7 +175,7 @@ export function MessagesView({
       .then(([result]) => {
         if (cancelled) return
         setMessages(result.data)
-        void refresh()
+        void refreshInbox()
       })
       .catch((err) => {
         if (cancelled) return
@@ -186,7 +186,7 @@ export function MessagesView({
         if (!cancelled) setLoadingThread(false)
       })
     return () => { cancelled = true }
-  }, [conversationId, refresh])
+  }, [conversationId, refreshInbox])
 
   useEffect(() => {
     if (!listing?.id || listing.category !== 'Gigs' || !conversationId) {
@@ -223,25 +223,17 @@ export function MessagesView({
           setMessages((current) => (current.some((item) => item.id === row.id) ? current : [...current, row]))
           if (row.sender_id !== profileId) void api.markRead(row.conversation_id).catch(() => undefined)
         }
-        void refresh()
+        void refreshInbox()
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
         const row = payload.new as Notification
-        if (row.user_id === profileId) void refresh()
+        if (row.user_id === profileId) void refreshInbox()
       })
       .subscribe()
     return () => {
       void supabase.removeChannel(channel)
     }
-  }, [conversationId, profileId, refresh])
-
-  useEffect(() => {
-    if (!profileId) return
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh()
-    }, 12000)
-    return () => window.clearInterval(timer)
-  }, [profileId, refresh])
+  }, [conversationId, profileId, refreshInbox])
 
   useEffect(() => {
     const node = composerRef.current
@@ -264,7 +256,7 @@ export function MessagesView({
       setMessages((current) => (current.some((item) => item.id === result.data.id) ? current : [...current, result.data]))
       setDraft('')
       composerRef.current?.focus()
-      await refresh()
+      await refreshInbox()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send that message.')
     } finally {

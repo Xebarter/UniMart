@@ -13,14 +13,15 @@ const LISTING_SELECT = '*, listing_media(*), profiles:owner_id(id, display_name,
 
 type Params = { params: Promise<{ id: string }> }
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { id } = await params
   const supabase = await createClient()
   const { data, error } = await supabase.from('listings').select(LISTING_SELECT).eq('id', id).maybeSingle()
   if (error) return dbError(error, 'Unable to load listing.')
   if (!data) return jsonError('Listing not found.', 404)
   await supabase.rpc('increment_listing_views', { p_listing_id: id })
-  const { data: { user } } = await supabase.auth.getUser()
+  const signedIn = (request.headers.get('cookie') ?? '').includes('auth-token')
+  const user = signedIn ? (await supabase.auth.getUser()).data.user : null
   const access = await gigContactAccess(supabase, user?.id)
   return jsonOk({ data: redactGigPhones(data as Listing, access) })
 }

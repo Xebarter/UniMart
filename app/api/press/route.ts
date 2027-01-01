@@ -1,15 +1,15 @@
-import { jsonOk } from '@/lib/api/http'
+import { jsonPublic } from '@/lib/api/http'
 import { DEFAULT_PRESS_PAGE, normalizePressPage, pressSchemaError } from '@/lib/press'
-import { createClient } from '@/lib/supabase/server'
+import { createPublicClient } from '@/lib/supabase/public'
 import type { PressPage } from '@/lib/types'
 
 export async function GET() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const { data, error } = await supabase.from('press_pages').select('*').eq('id', 1).maybeSingle()
 
   if (pressSchemaError(error) || error || !data) {
-    return jsonOk({ data: DEFAULT_PRESS_PAGE })
+    return jsonPublic({ data: DEFAULT_PRESS_PAGE }, 60)
   }
 
-  return jsonOk({ data: normalizePressPage(data as PressPage) })
+  return jsonPublic({ data: normalizePressPage(data as PressPage) }, 60)
 }

@@ -1,10 +1,10 @@
 import { careersSchemaError, DEFAULT_CAREER_PAGE, isJobRoleOpen } from '@/lib/careers'
-import { dbError, jsonOk } from '@/lib/api/http'
-import { createClient } from '@/lib/supabase/server'
+import { dbError, jsonPublic } from '@/lib/api/http'
+import { createPublicClient } from '@/lib/supabase/public'
 import type { CareerPageSettings, JobRole } from '@/lib/types'
 
 export async function GET() {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const [{ data: settings, error: settingsError }, { data: roles, error: rolesError }] = await Promise.all([
     supabase.from('career_page_settings').select('*').eq('id', 1).maybeSingle(),
     supabase
@@ -17,14 +17,14 @@ export async function GET() {
   ])
 
   if (careersSchemaError(rolesError)) {
-    return jsonOk({ data: [] as JobRole[], settings: DEFAULT_CAREER_PAGE })
+    return jsonPublic({ data: [] as JobRole[], settings: DEFAULT_CAREER_PAGE }, 60)
   }
   if (rolesError) return dbError(rolesError, 'Unable to load roles.')
   if (settingsError && !careersSchemaError(settingsError)) return dbError(settingsError, 'Unable to load careers page.')
 
   const open = (roles ?? []).filter((role) => isJobRoleOpen(role as JobRole)) as JobRole[]
-  return jsonOk({
+  return jsonPublic({
     data: open,
     settings: (settings as CareerPageSettings | null) ?? DEFAULT_CAREER_PAGE,
-  })
+  }, 60)
 }

@@ -2,25 +2,23 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getAuthCookieOptions } from '@/lib/supabase/cookie-options'
 
+function hasAuthCookie(request: NextRequest) {
+  return request.cookies.getAll().some((cookie) => cookie.name.startsWith('sb-') && cookie.name.includes('auth-token'))
+}
+
 function skipSessionRefresh(request: NextRequest) {
   const path = request.nextUrl.pathname
   if (
-    path.startsWith('/api/paytota/') ||
-    path.startsWith('/api/dpo/') ||
-    path.startsWith('/api/feed/') ||
-    path.startsWith('/api/health')
+    path.startsWith('/api/') ||
+    path.startsWith('/auth/callback') ||
+    path.startsWith('/push-worker') ||
+    path.startsWith('/firebase-messaging-sw.js') ||
+    path.includes('opengraph-image')
   ) {
     return true
   }
-  if (request.method !== 'GET') return false
-  if (path === '/api/articles' || /^\/api\/articles\/[^/]+$/.test(path)) return true
-  if (/^\/api\/listings\/[^/]+$/.test(path)) return true
-  if (path === '/api/listings') {
-    const mine = request.nextUrl.searchParams.get('mine') === '1'
-    const status = request.nextUrl.searchParams.get('status')
-    return !mine && status !== 'all'
-  }
-  return false
+  // Anonymous traffic does not need a Supabase round-trip on every page view.
+  return !hasAuthCookie(request)
 }
 
 export async function updateSession(request: NextRequest) {
